@@ -73,7 +73,7 @@
   background-color: lightgray;
 }
 
-.alt-held .accel {
+.menu-item .accel, .menu-title .accel, .alt-held .accel {
   text-decoration: underline;
   text-decoration-skip-ink: none;
 }
@@ -741,21 +741,23 @@ function setAltHeld(held) {
   }
 }
 
-function keyToCode(key) {
-  if ((key >= "A") && (key <= "Z")) {
-    return "Key" + key;
+function shortcutKey(event) {
+  if ((event.key.length == 1) && /[a-z0-9]/i.test(event.key)) {
+    return event.key.toUpperCase();
   }
-  if ((key >= "0") && (key <= "9")) {
-    return "Digit" + key;
+  if (event.code.startsWith("Key")) {
+    return event.code.charAt(3);
   }
-  return (key == "[") ? "BracketLeft" : "";
+  if (event.code.startsWith("Digit")) {
+    return event.code.charAt(5);
+  }
+  return (event.code == "BracketLeft") ? "[" : "";
 }
 
-// Match on event.code because Alt+letter produces special characters on macOS.
-function findShortcut(elems, code) {
+function findShortcut(elems, key) {
   var e;
   for (e of elems) {
-    if (keyToCode(e.dataset.key) == code) {
+    if (e.dataset.key == key) {
       return e;
     }
   }
@@ -797,7 +799,7 @@ function handleDialogShortcut(event) {
   if (!event.altKey || event.shiftKey) {
     return;
   }
-  var target = findShortcut(document.body.lastChild.querySelectorAll("[data-key]"), event.code);
+  var target = findShortcut(document.body.lastChild.querySelectorAll("[data-key]"), shortcutKey(event));
   if (target != null) {
     if (!target.disabled) {
       target.click();
@@ -838,7 +840,7 @@ function handleZoomKey(event) {
   }
 }
 
-// Alt+letter opens another menu, or chooses an item of the open menu.
+// A letter chooses an item of the open menu, or opens another menu.
 function handleMenuShortcut(event) {
   if (event.repeat || event.ctrlKey || event.metaKey) {
     return;
@@ -856,23 +858,25 @@ function handleMenuShortcut(event) {
     }
     return;
   }
-  if (event.altKey && !event.shiftKey) {
-    target = findShortcut(document.getElementsByClassName("menu-title"), event.code);
-    if ((target != null) && (target != openMenu)) {
-      hideMenu();
-      showMenu(event, target);
+  if (event.shiftKey) {
+    return;
+  }
+  var key = shortcutKey(event);
+  if (openMenu != null) {
+    target = findShortcut(openMenu.parentNode.getElementsByClassName("menu-item"), key);
+    if (target != null) {
+      if (!target.classList.contains("inactive")) {
+        target.click();
+      }
       event.preventDefault();
       return;
     }
-    if (openMenu != null) {
-      target = findShortcut(openMenu.parentNode.getElementsByClassName("menu-item"), event.code);
-      if (target != null) {
-        if (!target.classList.contains("inactive")) {
-          target.click();
-        }
-        event.preventDefault();
-      }
-    }
+  }
+  target = findShortcut(document.getElementsByClassName("menu-title"), key);
+  if ((target != null) && (target != openMenu)) {
+    hideMenu();
+    showMenu(event, target);
+    event.preventDefault();
   }
 }
 
