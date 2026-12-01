@@ -633,6 +633,7 @@ function handleDialogArrow(event, down) {
     return;
   }
   var target = nextInCycle(items, current, down);
+  document.activeElement.blur();  // So text field of radio button loses focus
   target.click();
   target.scrollIntoView({block: "nearest"});
   event.preventDefault();
@@ -874,14 +875,16 @@ function handleMenuShortcut(event) {
   }
   target = findShortcut(document.getElementsByClassName("menu-title"), key);
   if ((target != null) && (target != openMenu)) {
-    hideMenu();
-    showMenu(event, target);
-    event.preventDefault();
+    target.click();
+    clearFocus();
+    //event.preventDefault();  //Don't want mouse cursor to disappear if hovering over menu
   }
 }
 
 function toggleMenu(menu) {
   menu.parentNode.getElementsByClassName("menu-background")[0].classList.toggle("hide");
+  menu.classList.toggle("active");
+  /*
   var mts = document.getElementsByClassName("menu-title");
   var m;
   for (m of mts) {
@@ -891,14 +894,25 @@ function toggleMenu(menu) {
       m.classList.toggle("inactive");
     }
   }
+  */
 }
 
-function showMenu(event, menu) {
+function clickMenu(event, menu) {
+  if (openMenu == menu) {
+    hideMenu();
+  } else {
+    hideMenu();
+    toggleMenu(menu);
+    openMenu = menu;
+  }
+  event.stopPropagation();
+  /*
   if (openMenu == null) {
     toggleMenu(menu);
     openMenu = menu;
     event.stopPropagation();
   }
+  */
 }
 
 function hideMenu() {
@@ -1094,7 +1108,7 @@ function spacerHTML(width) {
 
 <div class="menubar">
   <div class="menu-container">
-    <div class="menu-title" data-key="F" onclick="showMenu(event, this)"><span class="accel">F</span>ile</div>
+    <div class="menu-title" data-key="F" onclick="clickMenu(event, this)"><span class="accel">F</span>ile</div>
     <div class="menu-background hide">
       <div class="menu-item" data-key="H" onclick="window.open('help/Help.html')"><span class="accel">H</span>elp</div>
       <div class="menu-item" data-key="N" onclick="doNewTheorem()"><span class="accel">N</span>ew Theorem&hellip;</div>
@@ -1103,7 +1117,7 @@ function spacerHTML(width) {
       <div class="menu-item" data-key="O" onclick="doOpen()"><span class="accel">O</span>pen&hellip;</div>
     </div>
   </div><div class="menu-container">
-    <div class="menu-title" data-key="E" onclick="showMenu(event, this)"><span class="accel">E</span>dit</div>
+    <div class="menu-title" data-key="E" onclick="clickMenu(event, this)"><span class="accel">E</span>dit</div>
     <div class="menu-background hide">
       <div id="Undo" class="menu-item inactive" data-key="U" onclick="doUndoRedo(-1)"><span class="accel">U</span><span>ndo</span></div>
       <div id="Redo" class="menu-item inactive" data-key="R" onclick="doUndoRedo(1)"><span class="accel">R</span><span>edo</span></div>
@@ -1114,21 +1128,21 @@ function spacerHTML(width) {
       <div class="menu-item inactive" data-key="L" onclick="doLemma()"><span class="accel">L</span>emma</div>
     </div>
   </div><div class="menu-container">
-    <div class="menu-title" data-key="S" onclick="showMenu(event, this)"><span class="accel">S</span>trategy</div>
+    <div class="menu-title" data-key="S" onclick="clickMenu(event, this)"><span class="accel">S</span>trategy</div>
     <div class="menu-background hide">
       <div class="menu-item inactive" data-key="C" onclick="doContrad()"><span class="accel">C</span>ontradiction</div>
       <div class="menu-item inactive" data-key="A" onclick="doCases()">C<span class="accel">a</span>ses&hellip;</div>
       <div class="menu-item inactive" data-key="R" onclick="doReexSub(true)"><span class="accel">R</span>eexpress&hellip;</div>
-      <div class="menu-item inactive" data-key="S" onclick="doReexSub(false)"><span class="accel">S</span>ubstitute&hellip;</div>
+      <div class="menu-item inactive" data-key="B" onclick="doReexSub(false)">Su<span class="accel">b</span>stitute&hellip;</div>
       <div class="menu-item inactive" data-key="D" onclick="doDefine()"><span class="accel">D</span>efine&hellip;</div>
     </div>
   </div><div class="menu-container">
-    <div class="menu-title" data-key="I" onclick="showMenu(event, this)"><span class="accel">I</span>nfer</div>
+    <div class="menu-title" data-key="I" onclick="clickMenu(event, this)"><span class="accel">I</span>nfer</div>
     <div class="menu-background hide">
       <div class="menu-item inactive" data-key="P" onclick="doMPMT(true)">Modus <span class="accel">P</span>onens</div>
       <div class="menu-item inactive" data-key="T" onclick="doMPMT(false)">Modus <span class="accel">T</span>ollens</div>
       <div class="menu-item inactive" data-key="C" onclick="doConj(true)"><span class="accel">C</span>onjoin</div>
-      <div class="menu-item inactive" data-key="I" onclick="doSplitUp()">Spl<span class="accel">i</span>t Up</div>
+      <div class="menu-item inactive" data-key="L" onclick="doSplitUp()">Sp<span class="accel">l</span>it Up</div>
       <div class="menu-item inactive" data-key="A" onclick="doAddition()"><span class="accel">A</span>ddition&hellip;</div>
       <div class="menu-item inactive" data-key="D" onclick="doDisjSyll()"><span class="accel">D</span>isjunctive Syllogism</div>
       <div class="menu-item inactive" data-key="U" onclick="doExistUI(false)"><span class="accel">U</span>niversal Instantiation&hellip;</div>
@@ -1136,7 +1150,7 @@ function spacerHTML(width) {
       <div class="menu-item inactive" data-key="R" onclick="doReflexive()"><span class="accel">R</span>eflexive Law&hellip;</div>
     </div>
   </div><div class="menu-container">
-    <div class="menu-title" data-key="G" onclick="showMenu(event, this)"><span class="accel">G</span>oal</div>
+    <div class="menu-title" data-key="G" onclick="clickMenu(event, this)"><span class="accel">G</span>oal</div>
     <div class="menu-background hide">
       <div class="menu-item inactive" data-key="D" onclick="doDirContrap(true)"><span class="accel">D</span>irect</div>
       <div class="menu-item inactive" data-key="P" onclick="doDirContrap(false)">Contra<span class="accel">p</span>ositive</div>
@@ -1165,6 +1179,7 @@ To start a proof, select "New Theorem&hellip;" from the File menu.<br>
 For instructions, select "Help" from the File menu, or click <a href="help/Help.html" target="_blank">here</a>.
 </p>
 <p>
+Program by Daniel J. Velleman, with user interface enhancements by Matt Mao.<br>
 Please report bugs to:  Daniel J. Velleman<br><img style="height: 1.4em" src="Email.png">
 </p>
 </div>
