@@ -236,7 +236,10 @@ function doDisj() {
   okButton.disabled = true;
   okButton.onclick = finishDisj;
   cancelButton.onclick = function() {hideDialog()};
+  theDialog.tabIndex = -1;
+  theDialog.style.outline = "none";
   showDialog(theDialog, okButton, true);
+  theDialog.focus();
 }
 
 function doExistUnique() {

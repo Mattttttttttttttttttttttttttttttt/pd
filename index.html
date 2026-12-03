@@ -73,7 +73,7 @@
   background-color: lightgray;
 }
 
-.menu-item .accel, .menu-title .accel, .alt-held .accel {
+.menu-item .accel, .menu-title .accel, .alt-held .accel, .plain-keys:last-child .accel {
   text-decoration: underline;
   text-decoration-skip-ink: none;
 }
@@ -792,12 +792,16 @@ function handleDialogEscape(event) {
   }
 }
 
+function hasTypableField(layer) {
+  return Array.from(layer.getElementsByClassName("math-input")).some(function(f) {return f.isContentEditable});
+}
+
 function handleDialogShortcut(event) {
   if (event.key == "Escape") {
     handleDialogEscape(event);
     return;
   }
-  if (!event.altKey || event.shiftKey) {
+  if (event.shiftKey || (!event.altKey && hasTypableField(document.body.lastChild))) {
     return;
   }
   var target = findShortcut(document.body.lastChild.querySelectorAll("[data-key]"), shortcutKey(event));
@@ -987,6 +991,7 @@ function showDialog(d, defaultButton, equalize) {
   dialogBackgnd.className = "modal-background";
   dialogBackgnd.appendChild(d);
   document.body.appendChild(dialogBackgnd);
+  dialogBackgnd.classList.toggle("plain-keys", !hasTypableField(dialogBackgnd));
   d.style.marginTop = Math.floor((window.innerHeight - d.offsetHeight)/3) + "px";
   d.onkeydown = function(event) {clickDefault(event)};
   if (equalize) {
