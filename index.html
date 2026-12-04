@@ -937,6 +937,17 @@ function hideMenu() {
   }
 }
 
+function showShortcutInfo() {
+  showMessage("Common shortcuts:<br><br>" +
+    "<b>FN</b> (New Theorem); <b>EH</b> (Finish); <b>SRA</b> (Reexpress - Apply Definition)<br>" +
+    "<b>IP</b> (Modus Ponens); <b>IT</b> (Modus Tollens)<br>" +
+    "<b>GD</b> (Goal - Direct); <b>GC</b> (Conjunction); <b>GB</b> (Biconditional); <b>GJ</b> (Disjunction)<br>" +
+    "<b>GA</b> (Arbitrary Object); <b>GX</b> (Goal - Existence); <b>IU</b> (Universal Instantiation); " +
+    "<b>IX</b> (Existential Instantiation)<br><br>" +
+    "View full details <a href='https://github.com/Mattttttttttttttttttttttttttttttt/pd/releases/tag/v1.0.0' " +
+    "target='_blank'>here</a>.", null, 50);
+}
+
 function useError(messageHTML = "Incorrect use of command.", doAfter = null) {
   showMessage(messageHTML + "<br><br><button data-key='H' onclick='window.open(\"" +
       helpURL + "\")'>Get <span class='accel'>H</span>elp</button>", doAfter)
@@ -952,8 +963,8 @@ function willDefineError(v, doAfter = null) {
 		" is used for something else later. Use a different variable.", doAfter);
 }
 
-function showMessage(messageHTML, doAfter = null) {
-  var d = makeDialog(25);
+function showMessage(messageHTML, doAfter = null, size = 25) {
+  var d = makeDialog(size);
   d.appendChild(makeTextPane(messageHTML, 0, 1.25));
   d.appendChild(makeButtonPanel(["<u>O</u>K"]));
   var OKButton = d.lastChild.firstChild;
@@ -1177,7 +1188,7 @@ function spacerHTML(width) {
       <div class="menu-item inactive" data-key="X" onclick="doExistUI(true)">E<span class="accel">x</span>istence&hellip;</div>
       <div class="menu-item inactive" data-key="U" onclick="doExistUnique()">Existence &amp; <span class="accel">U</span>niqueness</div>
     </div>
-  </div><button style="margin-left: 3em; margin-right: 0.5em" onclick="scaleFont(true)">+</button><button onclick="scaleFont(false)">&minus;</button>
+  </div><button style="margin-left: 3em; margin-right: 0.5em" onclick="scaleFont(true)">+</button><button onclick="scaleFont(false)">&minus;</button><button style="margin-left: 3em" title="Shortcuts" onclick="showShortcutInfo()">Shortcuts</button>
 </div>
 
 <h1 style="margin-top: 2.6rem;text-align: center">Proof Designer</h1>
