@@ -203,6 +203,17 @@ button {
   background: transparent;  /* Do highlighting of selection myself */
 }
 
+.copyable {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+.copyable::selection, .copyable *::selection {
+  background: Highlight;
+  color: HighlightText;
+}
+
 
 .frame {
   position: relative;

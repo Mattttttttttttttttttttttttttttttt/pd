@@ -24,12 +24,22 @@ function doEntryDialog(currPrem, currConc) {
   var conc, concFormWithText;
   var addHypButton, cutHypButton, setConcButton, OKButton, cancelButton, OKCancelPanel;
   var selectedHyp = null;
+  var mouseDownPos = null;
 
   function fixButtons() {
     addHypButton.disabled = (mathField.childNodes.length == 0);
     setConcButton.disabled = addHypButton.disabled;
     cutHypButton.disabled = (selectedHyp == null);
     OKButton.disabled = (concFormWithText == null);
+  }
+
+  function noteMouseDown(event) {
+    mouseDownPos = {x: event.clientX, y: event.clientY};
+  }
+
+  function isTextGesture(event) {
+    return (event.detail > 1) || ((mouseDownPos != null) &&
+      ((Math.abs(event.clientX - mouseDownPos.x) > 3) || (Math.abs(event.clientY - mouseDownPos.y) > 3)));
   }
 
   function selectHyp(e) {
@@ -60,8 +70,13 @@ function doEntryDialog(currPrem, currConc) {
     var elem = textToElem(fwt.theText, "DIV", false);
     var hypData = makeData(elem);
     hypData.formWithText = fwt;
-    elem.onclick = function() {selectHyp(this)};
-    elem.classList.add("list-element");
+    elem.onmousedown = noteMouseDown;
+    elem.onclick = function(event) {
+      if (!isTextGesture(event)) {
+        selectHyp(this);
+      }
+    };
+    elem.classList.add("list-element", "copyable");
     elem.style.width = hypListWidth + "px";
     elem.style.height = (lineHeight + 0.1) + "em";
     hypList.appendChild(elem);
@@ -90,7 +105,10 @@ function doEntryDialog(currPrem, currConc) {
     concFormWithText = fwt;
   }
 
-  function concClicked() {
+  function concClicked(event) {
+    if (isTextGesture(event)) {
+      return;
+    }
     if ((mathField.childNodes.length == 0) && (concFormWithText != null)) {
       mathField.innerHTML = textToHTML(concFormWithText.theText, false);
     }
@@ -158,7 +176,8 @@ function doEntryDialog(currPrem, currConc) {
   d2 = document.createElement("DIV");
   d2.appendChild(document.createTextNode("Conclusion:"));
   conc = document.createElement("DIV");
-  conc.className = "formula";
+  conc.className = "formula copyable";
+  conc.onmousedown = noteMouseDown;
   conc.style.height = (2 * lineHeight) + "em";
   conc.style.overflow = "hidden";
   conc.onclick = concClicked;

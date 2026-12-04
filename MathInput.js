@@ -57,7 +57,9 @@ function makeMathField() {
   theField.ondragenter = function() {return false};
   theField.ondragover = function() {return false};
   theField.ondrop = function() {return false};
-  theField.onpaste = function() {return false};
+  theField.onpaste = pasteIntoField;
+  theField.oncut = cutFromField;
+  theField.onbeforeinput = function(event) {event.preventDefault()};
   theField.onkeydown = processKeyDown;
   theField.onfocus = function() {fieldFocus(this)};
   theField.onblur = function() {fieldBlur(this)};
@@ -237,6 +239,61 @@ function inputChar(c, tag = "SPAN") {
   setMySel();
   if (mySel.theField != null) {
     inputCharToSel(c, tag);
+  }
+}
+
+// Pastes text as if typed, or pastes nothing and reports the first blocking symbol.
+function cutFromField(event) {
+  event.preventDefault();
+  var field = event.currentTarget;
+  setMySel();
+  if ((mySel.theField != field) || (mySel.start == mySel.end)) {
+    return;
+  }
+  var s = mySel.start;
+  var chrs = Array.from(field.childNodes).slice(s, mySel.end);
+  event.clipboardData.setData("text/plain", chrs.map(function(n) {return n.textContent}).join(""));
+  removeInput(field, s, mySel.end);
+  updateSelection(field, s, s);
+  if (field.oninput != null) {
+    field.oninput();
+  }
+}
+
+function pasteIntoField(event) {
+  event.preventDefault();
+  var field = event.currentTarget;
+  var chars = Array.from(event.clipboardData.getData("text/plain"));
+  var allowed = symbols.map(function(s) {return s.letter}).concat(["(", ")", "[", "]", "{", "}", "|"]);
+  var entries = [];
+  var i, c;
+  for (i = 0; i < chars.length; i++) {
+    c = chars[i];
+    if (/\s/.test(c)) {
+      continue;
+    }
+    if (isLetter(c)) {
+      entries.push([c, "I"]);
+    } else if (isDigit(c)) {
+      entries.push([c, "SUB"]);
+    } else if (c + chars[i + 1] == symbols[inverse].letter) {
+      entries.push([symbols[inverse].letter, "SUP"]);
+      i++;
+    } else if (c == "\\") {
+      entries.push([symbols[diff].letter, "SPAN"]);
+    } else if (c == "\u2118") {
+      entries.push([symbols[power].letter, "SPAN"]);
+    } else if (allowed.includes(c)) {
+      entries.push([c, "SPAN"]);
+    } else {
+      showMessage("Unrecognized symbol: \"" + c.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "\"",
+        function() {field.focus()});
+      return;
+    }
+  }
+  setMySel();
+  if (mySel.theField == field) {
+    entries.forEach(function(entry) {inputCharToSel(entry[0], entry[1])});
   }
 }
 
