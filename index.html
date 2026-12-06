@@ -78,9 +78,21 @@
   text-decoration-skip-ink: none;
 }
 
-.submenu-item {
+.sub-option {
   font-family: Verdana, sans-serif;
   line-height: 1.2em;
+  padding: 0.1em 0.25em;
+  border: 1px solid gray;
+}
+
+.sub-option:hover {
+  background-color: lightgray;
+  cursor: pointer;
+}
+
+.sub-option.inactive {
+  color: gray;
+  pointer-events: none;
 }
 
 .formula {
@@ -794,8 +806,7 @@ function findButton(layer, label) {
 
 function handleDialogEscape(event) {
   var layer = document.body.lastChild;
-  var subMenu = layer.querySelector(".menu-container .menu-background:not(.hide)");
-  var target = (subMenu != null) ? layer : (findButton(layer, "Cancel") || findButton(layer, "OK"));
+  var target = findButton(layer, "Cancel") || findButton(layer, "OK");
   if (target != null) {
     target.click();
     clearFocus();

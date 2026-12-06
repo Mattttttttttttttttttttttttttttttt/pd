@@ -323,6 +323,17 @@ function processKeyDown(event) {
         f.oninput();
       }
     }
+  } else if (theKey == "Delete") {
+    if ((s == e) && (e < f.childNodes.length)) {
+      e++;
+    }
+    if (s < e) {
+      removeInput(f, s, e);
+      updateSelection(f, s, s);
+      if (f.oninput != null) {
+        f.oninput();
+      }
+    }
   } else if (theKey == "ArrowLeft") {
     if (event.shiftKey) {
       if (mySel.fOffset > 0) {
@@ -348,6 +359,14 @@ function processKeyDown(event) {
       }
       s = e;
       updateSelection(f, s, e);
+    }
+  } else if ((theKey == "Home") || (theKey == "End")) {
+    var edge = (theKey == "Home") ? 0 : f.childNodes.length;
+    if (event.shiftKey) {
+      mySel.fOffset = edge;
+      updateSelection(f, mySel.aOffset, edge);
+    } else {
+      updateSelection(f, edge, edge);
     }
   } else if (theKey.length == 1) {
     if (event.altKey) {

@@ -8,6 +8,10 @@ function SymbolData(letter, inType, outType, priority) {
 	this.priority = priority;
 }
 
+function mixesConnectives(kind1, kind2) {
+	return ((kind1 == conj) && (kind2 == disj)) || ((kind1 == disj) && (kind2 == conj));
+}
+
 class Formula {
 	constructor(kind, objType) {
 		this.kind = kind;
@@ -601,7 +605,8 @@ class MultiCompoundFormula extends Formula {
 			p = symbols[this.kind].priority;
 		}
 		form = this.args[0];
-		if (form.mightNeedParens() && ((symbols[form.kind].priority < p) || (form.kind == this.kind))) {
+		if (form.mightNeedParens() && ((symbols[form.kind].priority < p) || (form.kind == this.kind) ||
+				mixesConnectives(this.kind, form.kind))) {
 			form.parens = "(";
 		}
 		s = form.addText(s);
@@ -733,6 +738,9 @@ class MultiCompoundFormula extends Formula {
 		var subKind = subformSpec.subForm.kind;
 		if ((subKind < conj) || (subKind > doubleIntr) || (subKind == this.kind)) {
 			return true;
+		}
+		if (mixesConnectives(this.kind, subKind)) {
+			return false;
 		}
 		var parentPriority, subPriority;
 		if (this.kind == enumSet) {

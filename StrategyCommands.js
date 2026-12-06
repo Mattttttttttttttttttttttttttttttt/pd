@@ -185,10 +185,11 @@ function doCases() {
 function doReexSub(reex) {
   var gapData, paneKind, theStmnt, mainFormText, avoidVars, theDialog, selectField, changeMade;
   var minorEdits, renameVar, addParens, addBrackets, removeGrouping;
-  var majorEdits, negative, applyDef, subMenuCont, subButton, subMenu;
-  var i, j, n, c, lastGiven, subList, usedStmnts, subMenuHTML, subMenuItem, details;
+  var majorEdits, negative, applyDef;
+  var i, j, n, c, lastGiven, subList, usedStmnts, details;
   var givenStmnt, givenFWT, givenForm, givenText, leftHTML, rightHTML;
-  var okCancelPanel, okButton, cancelButton, selLeft, selRight, focusFunction;
+  var okCancelPanel, okButton, cancelButton, selLeft, selRight;
+  var nav = null, changeLog, histPos;
 
   function doRenameVar(e) {
     var qfiedForm, defVars, varDialog, varField, dlogOKCancel, dlogOK, dlogCancel;
@@ -321,7 +322,7 @@ function doReexSub(reex) {
     var i, v;
     for (v of subformSpec.boundVars) {
       if (toReplaceVars.includes(v)) {
-        return;
+        return false;
       }
       i = replacementVars.indexOf(v);
       if (i >= 0) {
@@ -343,7 +344,7 @@ function doReexSub(reex) {
       }
     }
     if (!repInfo.didSub) {
-      return;
+      return false;
     }
     var boundSubs = repInfo.boundSubs;
     var boundReps = [];
@@ -356,37 +357,36 @@ function doReexSub(reex) {
 		subformSpec.mainForm.subBoundVars(boundSubs, boundReps);
     addElemToSet(usedStmnts, theSub.eqnStmnt);
     finishChange();
+    return true;
   }
 
-  function showSubMenu(e) {
-    if (subMenu.classList.contains("hide")) {
-      selectField.tabIndex = -1;
-      selectField.classList.add("unselectable");
-      selectField.onfocus = function() {selectField.blur()};
-      setSelEnds();
-      selectField.blur();
-      updateSelection(selectField, selLeft, selRight);
-      subMenu.classList.remove("hide");
-      var allButtons = theDialog.getElementsByTagName("BUTTON");
-      var b;
-      for (b of allButtons) {
-        b.disabled = true;
-        b.style.pointerEvents = "none";
+  function addSubOption(fromHTML, toHTML, eqnStmnt, toReplace, replacement) {
+    var option = document.createElement("DIV");
+    var index = subList.length;
+    option.className = "sub-option";
+    option.innerHTML = fromHTML + " \u21D2 " + toHTML;
+    option.onclick = function() {doSub(index)};
+    majorEdits.appendChild(option);
+    subList.push({eqnStmnt: eqnStmnt, toReplace: toReplace, replacement: replacement});
+  }
+
+  // Substitutes for the variable typed, using the first applicable substitution whose left side is that variable.
+  function substituteVariable(letter) {
+    var i, toReplace;
+    for (i = 0; i < subList.length; i++) {
+      toReplace = subList[i].toReplace;
+      if ((toReplace.kind == setVar) && (varToText(toReplace.theVar) == letter) && doSub(i)) {
+        selectSubform();
+        return;
       }
-      e.stopPropagation();
     }
   }
 
-  function windowClick() {
-    if (!reex && !subMenu.classList.contains("hide")) {
-      selectField.tabIndex = 0;
-      selectField.classList.remove("unselectable");
-      selectField.onfocus = focusFunction;
-      subMenu.classList.add("hide");
-      var allButtons = theDialog.getElementsByTagName("BUTTON");
-      var b;
-      for (b of allButtons) {
-        b.style.pointerEvents = "auto";
+  function windowClick(event) {
+    if (selectField.contains(event.target)) {
+      setMySel();
+      if (mySel.theField == selectField) {
+        nav = {a: mySel.aOffset, f: mySel.fOffset};
       }
     }
     selectSubform();
@@ -421,6 +421,120 @@ function doReexSub(reex) {
     mainFormText = subformSpec.mainForm.toText();
     selectField.innerHTML = textToHTML(mainFormText, false);
     changeMade = true;
+    nav = null;
+    setSelEnds();
+    changeLog.length = histPos + 1;
+    changeLog.push(takeSnapshot());
+    histPos++;
+  }
+
+  function takeSnapshot() {
+    return {form: subformSpec.mainForm.cloneForm(), used: usedStmnts.slice(), avoid: avoidVars.slice(),
+      changed: changeMade, start: selLeft, end: selRight};
+  }
+
+  function stepHistory(step) {
+    var i = histPos + step;
+    if ((i < 0) || (i >= changeLog.length)) {
+      return;
+    }
+    histPos = i;
+    var snap = changeLog[i];
+    var form = snap.form.cloneForm();
+    subformSpec = {mainForm: form, parentForm: null, subForm: form, subLoc: 0, subEnd: 0, boundVars: []};
+    avoidVars.splice(0, avoidVars.length, ...snap.avoid);
+    mainFormText = form.toText();
+    selectField.innerHTML = textToHTML(mainFormText, false);
+    usedStmnts = snap.used.slice();
+    changeMade = snap.changed;
+    nav = null;
+    mySel.theField = selectField;
+    mySel.start = snap.start;
+    mySel.end = snap.end;
+    subformAdjustMySel();
+    selectSubform();
+  }
+
+  // The selection that dragging from position s to position e would produce, without changing anything.
+  function snappedRange(s, e) {
+    var saved = Object.assign({}, subformSpec);
+    var savedStart = mySel.start;
+    var savedEnd = mySel.end;
+    mySel.start = s;
+    mySel.end = e;
+    locateSubform();
+    var result = {start: mySel.start, end: mySel.end};
+    Object.assign(subformSpec, saved);
+    mySel.start = savedStart;
+    mySel.end = savedEnd;
+    return result;
+  }
+
+  function moveSelection(dir, extend) {
+    setSelEnds();
+    var n = selectField.childNodes.length;
+    var a = selLeft;
+    var f = selRight;
+    var p, q, r;
+    if (nav != null) {
+      a = nav.a;
+      f = nav.f;
+    }
+    if (extend) {
+      for (q = f + dir; (q >= 0) && (q <= n); q += dir) {
+        r = snappedRange(Math.min(a, q), Math.max(a, q));
+        if ((r.start != selLeft) || (r.end != selRight)) {
+          showRange(a, q);
+          return;
+        }
+      }
+      return;
+    }
+    if (a == f) {
+      p = a;
+    } else {
+      p = (dir > 0) ? Math.max(a, f) : Math.min(a, f);
+    }
+    for (q = p; (q >= 0) && (q <= n); q += dir) {
+      r = snappedRange(q, q);
+      if ((r.start != selLeft) || (r.end != selRight)) {
+        showRange(q, q);
+        return;
+      }
+    }
+  }
+
+  function showRange(anchor, focus) {
+    nav = {a: anchor, f: focus};
+    mySel.theField = selectField;
+    mySel.start = Math.min(anchor, focus);
+    mySel.end = Math.max(anchor, focus);
+    subformAdjustMySel();
+    selectSubform();
+  }
+
+  function dialogKeyDown(event) {
+    if ((document.body.lastChild != theDialog.parentNode) || event.altKey) {
+      return;
+    }
+    var key = event.key.toLowerCase();
+    if (event.ctrlKey || event.metaKey) {
+      if (key == "z") {
+        stepHistory(event.shiftKey ? 1 : -1);
+      } else if ((key == "y") && !event.shiftKey) {
+        stepHistory(1);
+      } else {
+        return;
+      }
+    } else if ((key == "arrowleft") || (key == "arrowright")) {
+      moveSelection((key == "arrowright") ? 1 : -1, event.shiftKey);
+    } else if (!reex && (event.key.length == 1) && isLetter(event.key)) {
+      substituteVariable(event.key);
+    } else {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
   }
 
   function finishReexSub(e) {
@@ -467,6 +581,11 @@ function doReexSub(reex) {
   }
 
   function setButtons() {
+    okButton.disabled = !changeMade;
+    cancelButton.disabled = false;
+    if (!reex) {
+      return;
+    }
     var noRange = (subformSpec.subEnd == 0);
     var selectedKind = subformSpec.subForm.kind;
     renameVar.disabled = (!noRange || (selectedKind < all) || (selectedKind > unique));
@@ -482,24 +601,18 @@ function doReexSub(reex) {
         removeGrouping.disabled = !parent.subCanRemoveGrouping();
       }
     }
-    if (reex) {
-      if (noRange && (selectedKind == neg)) {
-        setAccelLabel(negative, "Reexpress <u>N</u>egative");
-        negative.onclick = doReexNeg;
-      } else {
-        setAccelLabel(negative, "Make <u>N</u>egative");
-        negative.onclick = doMakeNeg;
-      }
-      negative.disabled = (subformSpec.subForm.objType != bool);
-      applyDef.disabled = !(noRange && subformSpec.subForm.isDefinable());
+    if (noRange && (selectedKind == neg)) {
+      setAccelLabel(negative, "Reexpress <u>N</u>egative");
+      negative.onclick = doReexNeg;
     } else {
-      subButton.disabled = false;
+      setAccelLabel(negative, "Make <u>N</u>egative");
+      negative.onclick = doMakeNeg;
     }
-    okButton.disabled = !changeMade;
-    cancelButton.disabled = false;
+    negative.disabled = (subformSpec.subForm.objType != bool);
+    applyDef.disabled = !(noRange && subformSpec.subForm.isDefinable());
   }
 
-  function subformAdjustMySel() {
+  function locateSubform() {
     subformSpec.boundVars = [];
     subformSpec.subEnd = 0;
     if (subformSpec.mainForm.searchSubform()) {
@@ -512,6 +625,10 @@ function doReexSub(reex) {
     } else {
       mySel.end = subformSpec.subForm.last + 1;
     }
+  }
+
+  function subformAdjustMySel() {
+    locateSubform();
     setButtons();
   }
 
@@ -562,37 +679,28 @@ function doReexSub(reex) {
   selectField.contentEditable = false;
   selectField.onkeydown = null;
   selectField.onblur = null;
-  focusFunction = selectField.onfocus;
   theDialog.appendChild(selectField);
   getData(selectField).adjustMySel = subformAdjustMySel;
-  minorEdits = makeButtonPanel(["<u>R</u>ename Bound Variable", "<u>(</u> . . . )", "<u>[</u> . . . ]", "Re<u>m</u>ove ( ) or [ ]"]);
-  renameVar = minorEdits.firstChild;
-  renameVar.onclick = function(event) {doRenameVar(event)};
-  addParens = renameVar.nextSibling;
-  addParens.onclick = function() {doAddGrouping("(", true);};
-  addBrackets = addParens.nextSibling;
-  addBrackets.onclick = function() {doAddGrouping("[", true);};
-  removeGrouping = addBrackets.nextSibling;
-  removeGrouping.onclick = doRemoveGrouping;
-  minorEdits.style.padding = "1.25em 0em 0.66em";
-  theDialog.appendChild(minorEdits);
-  majorEdits;
   if (reex) {
+    minorEdits = makeButtonPanel(["<u>R</u>ename Bound Variable", "<u>(</u> . . . )", "<u>[</u> . . . ]", "Re<u>m</u>ove ( ) or [ ]"]);
+    renameVar = minorEdits.firstChild;
+    renameVar.onclick = function(event) {doRenameVar(event)};
+    addParens = renameVar.nextSibling;
+    addParens.onclick = function() {doAddGrouping("(", true);};
+    addBrackets = addParens.nextSibling;
+    addBrackets.onclick = function() {doAddGrouping("[", true);};
+    removeGrouping = addBrackets.nextSibling;
+    removeGrouping.onclick = doRemoveGrouping;
+    minorEdits.style.padding = "1.25em 0em 0.66em";
+    theDialog.appendChild(minorEdits);
     majorEdits = makeButtonPanel(["Reexpress <u>N</u>egative", "<u>A</u>pply Definition"]);
     negative = majorEdits.firstChild;
     applyDef = majorEdits.lastChild;
     applyDef.onclick = doApplyDef;
   } else {
     majorEdits = document.createElement("DIV");
-    majorEdits.style.textAlign = "center";
-    // No keyboard shortcuts to select from substitution menu, so keyboard shortcut here not helpful
-    //majorEdits.innerHTML = "<div class='menu-container'><div data-key='S' style='padding: 0.1em 0.25em; border: 1px solid gray'><span class='accel'>S</span>ubstitute</div><div class='menu-background hide' style='text-align: left'></div></div>";
-    majorEdits.innerHTML = "<div class='menu-container'><div style='padding: 0.1em 0.25em; border: 1px solid gray'>Substitute</div><div class='menu-background hide' style='text-align: left'></div></div>";
-    subMenuCont = majorEdits.firstChild;
-    subButton = subMenuCont.firstChild;
-    subMenu = subMenuCont.lastChild;
+    majorEdits.style.cssText = "display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5em; margin-top: 1.25em";
     subList = [];
-    subMenuHTML = "";
     details = selectedStep.firstChild.lastChild;
     lastGiven = numGivens(gapData.kind, details);
     c = details.childNodes;
@@ -606,29 +714,18 @@ function doReexSub(reex) {
           givenText = givenFWT.theText;
           leftHTML = truncFormHTML(givenText, givenForm.left);
           rightHTML = truncFormHTML(givenText, givenForm.right);
-          subMenuHTML += "<div class='menu-item submenu-item' id='" +
-            subList.length + "'>" + leftHTML + " \u21D2 " + rightHTML + "</div>";
-          subList.push({eqnStmnt: givenStmnt, toReplace: givenForm.left, replacement: givenForm.right});
-          subMenuHTML += "<div class='menu-item submenu-item' id='" +
-            subList.length + "'>" + rightHTML + " \u21D2 " + leftHTML + "</div>";
-          subList.push({eqnStmnt: givenStmnt, toReplace: givenForm.right, replacement: givenForm.left});
+          addSubOption(leftHTML, rightHTML, givenStmnt, givenForm.left, givenForm.right);
+          addSubOption(rightHTML, leftHTML, givenStmnt, givenForm.right, givenForm.left);
         }
       }
     }
     if (subList.length == 0) {
-      subButton.textContent = "No Substitutions Available";
-//      subButton.removeAttribute("data-key");
-    } else {
-      subMenu.innerHTML = subMenuHTML;
-      for (subMenuItem of subMenu.childNodes) {
-        subMenuItem.onclick = function() {doSub(parseInt(this.id))};
-      }
-      subButton.onclick = function(event) {showSubMenu(event)};
+      majorEdits.innerHTML = "<div class='sub-option inactive'>No Substitutions Available</div>";
     }
   }
   majorEdits.style.paddingBottom = "0.66em";
   theDialog.appendChild(majorEdits);
-  okCancelPanel = makeButtonPanel(["<u>O</u>K", "<u>C</u>ancel"]);
+  okCancelPanel = makeButtonPanel(reex ? ["<u>O</u>K", "<u>C</u>ancel"] : ["OK", "Cancel"]);
   okButton = okCancelPanel.firstChild;
   okButton.onclick = function(event) {finishReexSub(event)};
   cancelButton = okCancelPanel.lastChild;
@@ -636,10 +733,10 @@ function doReexSub(reex) {
   theDialog.appendChild(okCancelPanel);
   showDialog(theDialog, okButton, true);
   theDialog.parentNode.onclick = windowClick;
-  if (!reex) {
-    subMenu.style.top = subButton.offsetHeight + "px";
-  }
+  theDialog.addEventListener("keydown", dialogKeyDown);
   selectSubform();
+  changeLog = [takeSnapshot()];
+  histPos = 0;
 }
 
 function doDefine() {
