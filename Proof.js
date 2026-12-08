@@ -652,6 +652,19 @@ function selectVariant(varPane) {
   varPane.classList.add("selected");
 }
 
+// Selects exactly these lines of the selected gap; any line that is not a given must come first.
+function setVariantSelection(panes) {
+  var p;
+  for (p of selection) {
+    p.classList.remove("selected");
+  }
+  selection.length = 0;
+  for (p of panes) {
+    p.classList.add("selected");
+    selection.push(p);
+  }
+}
+
 function variantDblClicked(event, varPane) {
   selectVariant(varPane);
   if (getData(varPane).variant == define) {

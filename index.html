@@ -400,6 +400,7 @@ var selectedStep;
 var selection;
 var lastSelected = null;
 var cursor = null;  // Statement line moved by Ctrl/Cmd+arrow
+var rangeCursor = null;  // {anchor, focus, panes}: continuous selection made with Shift+up/down
 var arrowAnchor = null;  // {within: node}: arrow keys continue from the last statement in node
 var lastStep = null;  // {element, parent, next} of the step selected when the selection was last cleared
 var stmntCopyTable;
@@ -431,6 +432,9 @@ function init() {
     if ((event.key == "Control") || (event.key == "Meta")) {
       commitCursor();
     }
+    if (event.key == "Shift") {
+      rangeCursor = null;
+    }
     if (event.key == "Alt") {
       event.preventDefault();  // Keep the browser's own menu bar from taking focus
     }
@@ -442,6 +446,7 @@ function init() {
     }
   };
   window.onblur = function() {
+    rangeCursor = null;
     setAltHeld(false);
     cancelCursor();
   };
@@ -690,13 +695,54 @@ function lastSelectedPosition() {
   return null;
 }
 
+function gapLines() {
+  return selectableItems().filter(function(e) {
+    return (getData(e).variant != undefined) && (getGap(e) == selectedStep);
+  });
+}
+
+// Shift+up/down: continuous selection
+// Only one line that is not a given can be selected, so the one nearest the cursor is kept.
+function handleRangeKey(event, down) {
+  if ((selection.length == 0) || (mainProof == null)) {
+    return;
+  }
+  var lines = gapLines();
+  var sameRange = (rangeCursor != null) && (rangeCursor.panes.length == selection.length) &&
+    rangeCursor.panes.every(function(e, i) {return e == selection[i]});
+  if (!sameRange) {
+    var start = lastSelectedPosition() || selection[selection.length - 1];
+    rangeCursor = {anchor: start, focus: start};
+  }
+  var anchorIndex = lines.indexOf(rangeCursor.anchor);
+  var focusIndex = lines.indexOf(rangeCursor.focus);
+  if ((anchorIndex < 0) || (focusIndex < 0)) {
+    return;
+  }
+  focusIndex = Math.min(Math.max(focusIndex + (down ? 1 : -1), 0), lines.length - 1);
+  rangeCursor.focus = lines[focusIndex];
+  var span = lines.slice(Math.min(anchorIndex, focusIndex), Math.max(anchorIndex, focusIndex) + 1);
+  var panes = span.filter(function(e) {return getVarKind(e) == given});
+  var others = span.filter(function(e) {return getVarKind(e) != given});
+  if (others.length > 0) {
+    if (others.includes(rangeCursor.anchor)) {
+      panes.unshift(rangeCursor.anchor);
+    } else {
+      panes.unshift((focusIndex >= anchorIndex) ? others[others.length - 1] : others[0]);
+    }
+  }
+  setVariantSelection(panes);
+  rangeCursor.panes = panes;
+  lastSelected = rangeCursor.focus;
+  rangeCursor.focus.scrollIntoView({block: "nearest"});
+  event.preventDefault();
+}
+
 function handleCursorKey(event, down) {
   if ((selection.length == 0) || (mainProof == null)) {
     return;
   }
-  var lines = selectableItems().filter(function(e) {
-    return (getData(e).variant != undefined) && (getGap(e) == selectedStep);
-  });
+  var lines = gapLines();
   var target = nextInCycle(lines, cursor || lastSelectedPosition() || selection[selection.length - 1], down);
   cancelCursor();
   cursor = target;
@@ -707,7 +753,13 @@ function handleCursorKey(event, down) {
 
 function handleArrowKey(event) {
   var down = (event.key == "ArrowDown");
-  if ((!down && (event.key != "ArrowUp")) || event.shiftKey || event.altKey || (openMenu != null)) {
+  if ((!down && (event.key != "ArrowUp")) || event.altKey || (openMenu != null)) {
+    return;
+  }
+  if (event.shiftKey) {
+    if (!(event.ctrlKey || event.metaKey) && !dialogOpen()) {
+      handleRangeKey(event, down);
+    }
     return;
   }
   if (event.ctrlKey || event.metaKey) {
