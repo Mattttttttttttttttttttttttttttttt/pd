@@ -661,7 +661,7 @@ function handleDialogArrow(event, down) {
     return;
   }
   var target = nextInCycle(items, current, down);
-  document.activeElement.blur();  // So text field of radio button loses focus
+  layer.firstChild.focus();  // So text field of radio button loses focus, and Enter still reaches the dialog
   target.click();
   target.scrollIntoView({block: "nearest"});
   event.preventDefault();
@@ -1079,6 +1079,9 @@ function showDialog(d, defaultButton, equalize) {
   dialogBackgnd.classList.toggle("plain-keys", !hasTypableField(dialogBackgnd));
   d.style.marginTop = Math.floor((window.innerHeight - d.offsetHeight)/3) + "px";
   d.onkeydown = function(event) {clickDefault(event)};
+  d.tabIndex = -1;
+  d.style.outline = "none";
+  d.focus({preventScroll: true});
   if (equalize) {
     var panel = defaultButton.parentNode;
     var maxWidth = 0;
